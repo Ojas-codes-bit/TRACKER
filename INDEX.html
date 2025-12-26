@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Expense Tracker </title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+/* same styles as before + reset button */
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif;}
+body{
+  min-height:100vh;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  display:flex;justify-content:center;align-items:center;padding:20px;
+}
+.container{
+  width:100%;max-width:500px;
+  background:rgba(255,255,255,0.15);
+  backdrop-filter: blur(15px);
+  border-radius:20px;padding:25px;color:#fff;
+  box-shadow:0 15px 40px rgba(0,0,0,0.3);
+}
+h1{text-align:center;margin-bottom:20px;}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;}
+.card{
+  background:rgba(255,255,255,0.2);padding:15px;border-radius:15px;
+  text-align:center;transition:.3s;
+}
+.card:hover{transform:translateY(-5px);background:rgba(255,255,255,0.3);}
+.card h3{font-size:14px;}
+.card p{margin-top:5px;font-size:18px;font-weight:bold;}
+.income{color:#2ecc71;} .expense{color:#ff7675;} .balance{color:#74b9ff;}
+
+form{display:flex;flex-direction:column;gap:10px;margin-bottom:10px;}
+form input,form select,form button{
+  padding:10px;border:none;border-radius:10px;font-size:14px;
+}
+form button{background:#00cec9;color:#fff;cursor:pointer;}
+form button:hover{background:#0984e3;}
+
+.reset-btn{
+  background:#ff6b6b;
+  color:#fff;
+  border:none;
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  cursor:pointer;
+  margin-bottom:15px;
+  transition:.3s;
+}
+.reset-btn:hover{background:#d63031;}
+
+.list{max-height:200px;overflow-y:auto;margin-bottom:15px;}
+.item{
+  background:rgba(255,255,255,0.25);
+  padding:10px;border-radius:10px;margin-bottom:8px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.item button{background:none;border:none;color:#ff7675;font-size:16px;cursor:pointer;}
+canvas{
+  width:100%;
+  background:rgba(255,255,255,0.2);
+  border-radius:15px;padding:10px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1> Expense Tracker </h1>
+
+  <div class="cards">
+    <div class="card"><h3>Income</h3><p class="income" id="income">₹0</p></div>
+    <div class="card"><h3>Expense</h3><p class="expense" id="expense">₹0</p></div>
+    <div class="card"><h3>Balance</h3><p class="balance" id="balance">₹0</p></div>
+  </div>
+
+  <form id="income-form">
+    <input type="number" id="income-input" placeholder="Enter monthly income" required>
+    <button type="submit">Set Income</button>
+  </form>
+
+  <form id="expense-form">
+    <input type="text" id="title" placeholder="Expense title" required>
+    <input type="number" id="amount" placeholder="Amount" required>
+    <select id="category">
+      <option>Food</option><option>Travel</option><option>Shopping</option>
+      <option>Bills</option><option>Other</option>
+    </select>
+    <button type="submit">Add Expense</button>
+  </form>
+
+  <!-- ✅ Reset Button -->
+  <button class="reset-btn" id="resetBtn">Reset All Data</button>
+
+  <div class="list" id="list"></div>
+  <canvas id="chart" height="180"></canvas>
+</div>
+
+<script>
+let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+let income = JSON.parse(localStorage.getItem("income")) || 0;
+
+const incomeEl = document.getElementById("income");
+const expenseEl = document.getElementById("expense");
+const balanceEl = document.getElementById("balance");
+const list = document.getElementById("list");
+const chart = document.getElementById("chart");
+const ctx = chart.getContext("2d");
+
+function render(){
+  list.innerHTML="";
+  let totalExpense = 0;
+
+  expenses.forEach((e,i)=>{
+    totalExpense += e.amount;
+    const div = document.createElement("div");
+    div.className="item";
+    div.innerHTML = `
+      <div><strong>${e.title}</strong><br><span>${e.category}</span></div>
+      <div>₹${e.amount} <button onclick="removeExpense(${i})">✖</button></div>
+    `;
+    list.appendChild(div);
+  });
+
+  incomeEl.textContent = "₹"+income;
+  expenseEl.textContent = "₹"+totalExpense;
+  balanceEl.textContent = "₹"+(income - totalExpense);
+
+  localStorage.setItem("expenses",JSON.stringify(expenses));
+  localStorage.setItem("income",JSON.stringify(income));
+  drawChart();
+}
+
+document.getElementById("income-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  income = +document.getElementById("income-input").value;
+  e.target.reset();
+  render();
+});
+
+document.getElementById("expense-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  expenses.push({
+    title:title.value,
+    amount:+amount.value,
+    category:category.value
+  });
+  e.target.reset();
+  render();
+});
+
+function removeExpense(i){
+  expenses.splice(i,1);
+  render();
+}
+
+/* ✅ Reset Logic */
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  if(confirm("Are you sure you want to reset all data?")){
+    expenses = [];
+    income = 0;
+    localStorage.clear();
+    render();
+  }
+});
+
+function drawChart(){
+  ctx.clearRect(0,0,chart.width,chart.height);
+  const cats={};
+  expenses.forEach(e=>cats[e.category]=(cats[e.category]||0)+e.amount);
+  const keys=Object.keys(cats), values=Object.values(cats);
+  const max=Math.max(...values,1);
+  const bw=chart.width/(keys.length*1.5||1);
+
+  keys.forEach((k,i)=>{
+    const bh=(values[i]/max)*(chart.height-30);
+    const x=(i*1.5+0.5)*bw, y=chart.height-bh-20;
+    ctx.fillStyle="#00cec9";
+    ctx.fillRect(x,y,bw,bh);
+    ctx.fillStyle="#fff";
+    ctx.fillText(k,x,chart.height-5);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
